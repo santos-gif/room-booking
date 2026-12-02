@@ -43,14 +43,27 @@ lulus. Run pertama gagal dan deploy dilewati: https://github.com/santos-gif/room
   ada, tabel `google_refresh_tokens` masih ada, constraint `room_closures_no_overlap` belum ada (tidak ada data penutupan).
 - Semua fungsi `SECURITY DEFINER` mengunci `search_path`; RLS aktif pada 6 tabel.
 - Fungsi yang bisa dipanggil `anon` memeriksa secret backend atau identitas pemanggil.
-- SQL repo diputar ulang pada Postgres kosong (Docker): `supabase/main.sql` dan 16 migrasi lulus. Hasilnya lebih ketat
+- SQL repo diputar ulang pada Postgres kosong (Docker): `supabase/main.sql` dan 18 migrasi lulus. Hasilnya lebih ketat
   daripada produksi pada beberapa policy dan hak kolom (temuan 5).
 
 ## C. Audit dependensi (`npm audit --omit=dev`)
 
-10 temuan: 3 tinggi, 6 sedang, 1 rendah, 0 kritis. Semuanya alat build dan test:
-tinggi `undici`, `vite`, `zod`; sedang `@ngx-env/builder`, `vitest`, `@vitest/mocker`, `fast-uri`, `glob`, `minimatch`;
-rendah `@angular/build`. Perbaikan (`npm audit fix`) belum diterapkan. `pip-audit` untuk backend belum dijalankan.
+Sebelum perbaikan (2026-11-19): 10 temuan, 3 tinggi. Setelah `npm audit fix` tanpa `--force` (2026-12-02): 5 temuan, 1 tinggi,
+3 sedang, 1 rendah, 0 kritis. Sisanya hanya alat build: `vite` (tinggi; celah ada di server dev dan `launch-editor`, tidak ikut
+ke produksi), `@ngx-env/builder`, `glob`, `minimatch` (sedang) dan `@angular/build` (rendah). Memperbaikinya butuh mengganti
+versi mayor `@ngx-env/builder`, tidak diambil. Test dan build lulus setelah perbaikan (142 test, dijalankan per kelompok karena
+satu kali jalan penuh kehabisan memori di laptop ini).
+
+`pip-audit` untuk backend (2026-12-02): pada instalasi baru dari `pyproject.toml`, seperti CI dan Vercel, tidak ada paket aplikasi
+yang rentan; hanya `pip` sebagai alat pemasang. Venv lokal yang lama punya 6 temuan di `oauthlib`, `opentelemetry-api`, `pyasn1`
+(sudah diperbaiki di versi baru; tidak ada file kunci, jadi instalasi baru langsung mendapat versi itu).
+
+Linter keamanan Supabase (2026-12-02): `btree_gist` di schema `public`; fungsi `SECURITY DEFINER` yang bisa dipanggil `anon` atau
+`authenticated` lewat `/rest/v1/rpc/` (yang memakai `backend_secret` memeriksa secret itu); proteksi kata sandi bocor mati, tidak
+relevan karena login Email sudah dimatikan. Belum ditinjau satu per satu.
+
+Vercel Firewall (2026-12-02): satu aturan rate limit aktif, 600 permintaan per menit per IP untuk semua jalur `/api/`; aturan
+OWASP inti (`gen`, `rce`, `sqli`, `xss`) aktif tetapi hanya mencatat (`log`), tidak memblokir.
 
 ## D. Temuan tinjauan kode (metode skill `security-audit` Cloudflare, sebagian)
 

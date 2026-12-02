@@ -86,12 +86,13 @@ Rinci di `docs/security-test-results.md`. Semua 22 isu GitHub sudah ditutup (202
 - **Muat ulang halaman setelah cookie akses habis (1 jam)** dulu mengeluarkan mahasiswa; kini sesi diperbarui satu kali dulu.
 - **Satu kredensial service account menulis ke kedua kalender.** Jika `GOOGLE_SERVICE_ACCOUNT_JSON` bocor, penyerang bisa mengubah
   event di kedua kalender itu (hanya itu). Putar kunci jika dicurigai bocor.
-- **Rate limit:** catatan lama menyebut hanya `/api/v1/auth/` dan `/api/v1/google-auth/`; periksa aturan sebenarnya di dashboard Vercel.
-- **Login Email di Supabase** mungkin masih aktif; matikan (Authentication > Sign In / Providers > Email) agar hanya Google yang masuk.
+- **Rate limit** (dicek 2026-12-02): satu aturan aktif, 600 permintaan per menit per IP untuk semua jalur `/api/`. Aturan OWASP inti
+  Vercel hanya mencatat, tidak memblokir.
+- **Login Email di Supabase** sudah dimatikan (2026-12-02); hanya Google yang masuk. Proteksi kata sandi bocor ikut tidak relevan.
 - **Email kampus yang dipakai ulang** bisa mewarisi akun lama; belum ada pengikatan ke `sub` Google.
 - **Insert langsung ke Supabase** dengan kunci publik bisa menahan satu slot ekstra sampai cron harian membersihkannya.
 - **Kalender ruangan harus dibagikan** ke service account dengan izin "Make changes to events", jika tidak booking gagal (403).
-- Dependensi alat build punya 10 temuan `npm audit` (3 tinggi); `pip-audit` belum dijalankan.
+- Dependensi alat build punya 5 temuan `npm audit` (1 tinggi, hanya server dev Vite; sebelumnya 10); `pip-audit` bersih pada instalasi baru.
 - CSP mengizinkan inline style (isu #4, ditutup sebagai risiko diterima): Angular Material menulis atribut `style` saat runtime.
 
 Link video demo: https://drive.google.com/drive/folders/1w3qJziggvK4wHWlg2-z_DbvWK-4eC_5x?usp=drive_link
