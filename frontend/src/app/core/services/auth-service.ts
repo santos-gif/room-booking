@@ -5,9 +5,20 @@
  */
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, finalize, Observable, of, shareReplay, tap, throwError, timeout } from 'rxjs';
+import {
+	catchError,
+	finalize,
+	Observable,
+	of,
+	shareReplay,
+	switchMap,
+	tap,
+	throwError,
+	timeout,
+} from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthenticatedUser, Major } from '../types/auth';
+import { hasCookie } from '../utils/cookies';
 
 const LOGOUT_TIMEOUT_MS = 8_000;
 
@@ -26,9 +37,18 @@ export class AuthService {
 	private refreshing$: Observable<unknown> | null = null;
 
 	me(): Observable<AuthenticatedUser> {
-		this.user$ ??= this.http
-			.get<AuthenticatedUser>(`${environment.apiUrl}/auth/me`)
-			.pipe(shareReplay({ bufferSize: 1, refCount: false }));
+		const fetchMe = () =>
+			this.http.get<AuthenticatedUser>(`${environment.apiUrl}/auth/me`);
+		this.user$ ??= fetchMe().pipe(
+			// The 1-hour access cookie is gone on a cold load, but csrf_token (30 days) says a session
+			// exists: renew it once before calling the student signed out. The interceptor skips /me.
+			catchError((error: { status?: number }) =>
+				error.status === 401 && hasCookie('csrf_token')
+					? this.refresh().pipe(switchMap(fetchMe))
+					: throwError(() => error),
+			),
+			shareReplay({ bufferSize: 1, refCount: false }),
+		);
 		return this.user$;
 	}
 

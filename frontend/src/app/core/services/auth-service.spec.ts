@@ -45,6 +45,36 @@ describe('AuthService (one /auth/me round trip per session, not per page)', () =
 		http.expectOne(isMe).flush(user);
 	});
 
+	describe('cold load with an expired access cookie', () => {
+		const isRefresh = (r: { url: string }) => r.url.endsWith('/auth/refresh');
+		beforeEach(() => (document.cookie = 'csrf_token=t; path=/'));
+		afterEach(() => (document.cookie = 'csrf_token=; path=/; max-age=0'));
+
+		it('renews the session once and asks for the user again', () => {
+			const seen: AuthenticatedUser[] = [];
+			service.me().subscribe((value) => seen.push(value));
+			http.expectOne(isMe).flush('expired', unauthorized);
+			http.expectOne(isRefresh).flush({});
+			http.expectOne(isMe).flush(user);
+			expect(seen).toEqual([user]);
+		});
+
+		it('reports the 401 when the refresh fails too', () => {
+			let status: number | undefined;
+			service.me().subscribe({ error: (e) => (status = e.status) });
+			http.expectOne(isMe).flush('expired', unauthorized);
+			http.expectOne(isRefresh).flush('gone', unauthorized);
+			expect(status).toBe(401);
+		});
+
+		it('does not refresh without the csrf cookie (nobody is signed in)', () => {
+			document.cookie = 'csrf_token=; path=/; max-age=0';
+			service.me().subscribe({ error: () => undefined });
+			http.expectOne(isMe).flush('no session', unauthorized);
+			http.expectNone(isRefresh);
+		});
+	});
+
 	it('forgets the user when the session cannot be refreshed', () => {
 		service.me().subscribe();
 		http.expectOne(isMe).flush(user);
