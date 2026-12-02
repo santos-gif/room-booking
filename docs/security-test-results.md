@@ -1,14 +1,15 @@
 # Hasil uji keamanan dan catatan perubahan
 
-Dijalankan 2026-11-26 pada cabang `v1.0_dev`. Bagian A dan C dijalankan ulang pada tanggal itu. Bagian B dan D
-dikerjakan pada 2026-11-19. Bagian E diambil dari audit lama dan TIDAK dijalankan ulang.
+Diperbarui 2026-12-02 (cabang `v1.1`, commit `ff45d4f`, sama dengan `main` dan `v1.0_dev`). Bagian A dijalankan ulang pada
+2026-12-02, bagian C pada 2026-11-26, bagian B dan D pada 2026-11-19 (B dicek ulang sebagian pada 2026-12-02). Bagian E
+diambil dari audit lama dan TIDAK dijalankan ulang.
 
 ## A. Uji otomatis
 
 | Pemeriksaan | Hasil |
 |---|---|
-| Backend lengkap (`pytest -q`) | 134 lulus |
-| Backend terkait keamanan (16 file, perintah di bawah) | 83 lulus |
+| Backend lengkap (`pytest -q`) | 136 lulus |
+| Backend terkait keamanan (16 file, perintah di bawah) | 85 lulus |
 | Frontend lengkap (`ng test --no-watch`, zona waktu UTC) | 139 lulus, 36 file |
 | Lint backend (`ruff check --select F,E9`) | bersih |
 | Build produksi (`ng build`) | berhasil |
@@ -38,6 +39,8 @@ lulus. Run pertama gagal dan deploy dilewati: https://github.com/santos-gif/room
 ## B. Pemeriksaan database (hanya baca, produksi)
 
 - `authenticated` tidak punya hak UPDATE pada `users.role`; hanya `nim` dan `major`.
+- Dicek ulang 2026-12-02: belum ada migrasi baru yang diterapkan. Policy `appointments_update_own` dan hak `UPDATE(status)` masih
+  ada, tabel `google_refresh_tokens` masih ada, constraint `room_closures_no_overlap` belum ada (tidak ada data penutupan).
 - Semua fungsi `SECURITY DEFINER` mengunci `search_path`; RLS aktif pada 6 tabel.
 - Fungsi yang bisa dipanggil `anon` memeriksa secret backend atau identitas pemanggil.
 - SQL repo diputar ulang pada Postgres kosong (Docker): `supabase/main.sql` dan 16 migrasi lulus. Hasilnya lebih ketat
@@ -57,9 +60,9 @@ Tinjauan sumber oleh satu agen, tanpa verifikator independen, tanpa menjalankan 
 |---|---|---|---|
 | 1 | Batas sesi 7 hari mungkin tidak pernah berlaku (cara membaca klaim `amr`) | perlu validasi | issue #1 |
 | 2 | Token Google lama masih tersimpan di database | rendah | issue #2, proposal disetujui |
-| 3 | Pemeriksaan CSRF dilewati untuk semua metode di path callback OAuth | informasi | diperbaiki, issue #3 |
+| 3 | Pemeriksaan CSRF dilewati untuk semua metode di path callback OAuth | informasi | diperbaiki, dirilis di v1.1, #3 ditutup |
 | 4 | CSP mengizinkan inline style | informasi | issue #4 |
-| 5 | Policy dan hak kolom produksi lebih longgar daripada SQL repo | sedang | issue #20 |
+| 5 | Produksi lebih longgar dari SQL repo (mahasiswa dapat mengubah `status` bookingnya; repo kurang hak INSERT) | sedang | #20, migrasi ditulis |
 
 ## E. Audit manual sebelumnya (dari `checklist_mvp.md`, tidak dijalankan ulang)
 

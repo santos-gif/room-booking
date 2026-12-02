@@ -52,6 +52,9 @@ caches server data (the one place in `shared/` allowed to call the server).
 - Feature and shared logic helpers go in `helpers/`; `utils/` exists only in `core` (see below).
 - No constructors. Start work with field initializers: `inject()`, `toSignal`, `rxResource` and
   `effect()` (an `effect` field is `protected` so the compiler does not call it unused).
+- Times are shown with `DatePipe` and the fixed offset `'+0700'` (WIB has no daylight saving). Never pass an IANA name such
+  as `'Asia/Jakarta'`: Angular ignores it and shows the device's own time. Tests run in UTC (`vitest.config.ts`), like CI,
+  so that mistake fails on every machine.
 - A component that needs a service action gets it as an input from its page (the login button
   receives `signIn`); it never injects the service.
 - Every file stays under 150 lines and 150 columns.

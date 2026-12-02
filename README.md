@@ -49,9 +49,10 @@ Frontend: `frontend/.env.local` berisi `NG_APP_API_URL=http://localhost:3000/api
 Database: di SQL editor Supabase jalankan lebih dulu `supabase/main.sql` (hubungan ke Supabase Auth, RLS, kebijakan
 bawaan, fungsi aturan booking), lalu semua file di `supabase/migrations/` berurutan menurut nama (diawali tanggal).
 `main.sql` kini juga membuat tabel dasar `users`, `appointments` dan `google_refresh_tokens`. Urutan ini sudah diuji pada
-Postgres kosong (Docker, dengan stub Supabase): `main.sql` lalu 16 file bertanggal lolos semua. Hasilnya berbeda dari
-produksi pada beberapa policy dan hak kolom (lihat issue #19 dan #20).
-Migrasi `202611050001_closure_no_overlap.sql` berhenti dengan pesan jelas jika masih ada dua penutupan yang tumpang tindih.
+Postgres kosong (Docker, dengan stub Supabase): `main.sql` lalu 16 file bertanggal pertama lolos semua. Ada 18 file; dua
+yang terbaru (`202611260001_align_appointment_grants.sql`, `202611260002_drop_legacy_google_tokens.sql`) belum diuji dan
+belum diterapkan di produksi (isu #20 dan #2). `202611050001_closure_no_overlap.sql` (isu #15) berhenti dengan pesan jelas
+jika masih ada dua penutupan yang tumpang tindih. Status tiap migrasi ada di `checklist_mvp.md`.
 
 Staf: tidak ada layar untuk mengangkat staf. Jalankan di SQL editor:
 `UPDATE public.users SET role = 'staff' WHERE email = '<email>';` (mahasiswa tidak bisa mengubah kolom `role`).
@@ -61,8 +62,8 @@ Staf: tidak ada layar untuk mengangkat staf. Jalankan di SQL editor:
 ```bash
 vercel dev --listen 3000                 # dari root repo; buka http://localhost:3000
 
-cd backend && .venv\Scripts\python.exe -m pytest -q       # 134 test
-cd frontend && npx ng test --no-watch                     # 139 test
+cd backend && .venv\Scripts\python.exe -m pytest -q       # 136 test
+cd frontend && npx ng test --no-watch                     # 139 test (selalu dalam zona waktu UTC, seperti CI)
 cd frontend && npx ng build                               # build produksi
 node .claude/skills/verify-all/check-file-sizes.js        # aturan 150 baris/kolom per file
 ```
@@ -80,7 +81,21 @@ node .claude/skills/verify-all/check-file-sizes.js        # aturan 150 baris/kol
    `VERCEL_PROJECT_ID`. Terapkan migrasi baru ke Supabase lebih dulu.
 4. Cek: buka situs, login, buat booking, lihat event di kalender, lalu lihat log di Vercel (Project > Logs).
 
-## 5. Dokumen lain
+## 5. Cabang, rilis, dan isu
+
+| Cabang | Fungsi | Pipeline |
+|---|---|---|
+| `v1.0` | Dasar beku (rilis 1.0) | Tidak ada workflow |
+| `v1.0_dev` | Perbaikan bug dan fitur, diuji | Test, build, lalu preview Vercel |
+| `v1.1` | Rilis | Test, build, lalu deploy produksi |
+| `main` | Cabang utama GitHub | Hanya test dan build |
+
+Alur: kerjakan di `v1.0_dev`, tunggu run hijau, gabungkan ke `v1.1` dan `main`. Run yang gagal menghentikan pipeline sebelum
+deploy. Bukti: `docs/screenshots/` (`p11-01` run merah dengan deploy dilewati, `p11-02` deploy gagal, `p11-03` run hijau,
+`p11-04` produksi `v1.1`, `p11-05` situs hidup). Semua masalah dicatat sebagai GitHub Issue
+(https://github.com/santos-gif/room-booking/issues): 22 isu, 17 selesai, 5 terbuka (#1, #2, #4, #15, #20).
+
+## 6. Dokumen lain
 
 - `HowToRun.md`: langkah jalan dan alur demo singkat.
 - `docs/security-test-results.md`: hasil uji keamanan dan catatan perubahan keamanan.

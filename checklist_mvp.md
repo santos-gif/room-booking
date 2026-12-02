@@ -1,17 +1,31 @@
 # Checklist MVP — Discussion Room Booking
 
-Terakhir dijalankan: 2026-10-21.
+Terakhir dijalankan: 2026-12-02 (cabang `v1.1`, commit `ff45d4f`, juga di `main` dan `v1.0_dev`).
 
 ## Ringkasan pengujian
 
 | Pemeriksaan | Hasil |
 |---|---|
-| Unit test backend (`pytest`, 22 file, 107 test) | PASSED 107/107 |
-| Unit test frontend (`ng test`, 29 file, 109 test) | PASSED 109/109 |
-| Build produksi (`ng build`) | OK, tanpa peringatan budget |
-| Pemeriksaan tampilan 390×844 dan 1440×900 (12 skenario, API di-mock) | PASSED 12/12 |
-| Migrasi Supabase `…0004`, `…0005` | Diterapkan, diverifikasi dengan query |
-| Pengujian end-to-end langsung (Supabase + Google Calendar sungguhan) | BELUM dijalankan |
+| Unit test backend (`pytest`, 28 file) | PASSED 136/136 |
+| Unit test frontend (`ng test`, 36 file, zona waktu UTC) | PASSED 139/139 |
+| Lint backend (`ruff check --select F,E9`) dan aturan ukuran file (150 baris/kolom) | Bersih |
+| Build produksi (`ng build`) | OK |
+| Pipeline GitHub Actions (test, build, deploy) | Hijau pada `main`, `v1.0_dev`, `v1.1` |
+| Deploy produksi (`v1.1`, commit `ff45d4f`) | READY di Vercel |
+| Uji asap situs produksi (tanpa login) | Beranda 200, API terlindungi 401, POST callback tanpa CSRF 403 |
+| SQL repo diputar ulang pada Postgres kosong (Docker) | `main.sql` + 16 migrasi pertama lulus; 2 migrasi terbaru belum diuji |
+| Booking nyata ke Supabase dan Google Calendar | Dilakukan pemilik di produksi (booking staff terkonfirmasi, event ada) |
+
+Bukti pipeline: `docs/screenshots/` (run merah, run hijau, produksi). Hasil keamanan: `docs/security-test-results.md`.
+
+## Migrasi Supabase
+
+| File | Status di produksi |
+|---|---|
+| `main.sql` dan `migrations/202610050001` sampai `202610300001` | Diterapkan |
+| `202611050001_closure_no_overlap.sql` (isu #15) | BELUM; tidak ada penutupan yang tumpang tindih lagi, siap dijalankan |
+| `202611260001_align_appointment_grants.sql` (isu #20) | BELUM; tunggu uji replay Docker |
+| `202611260002_drop_legacy_google_tokens.sql` (isu #2) | BELUM; tunggu uji replay Docker; rencana disetujui |
 
 ## Fitur inti
 
@@ -19,50 +33,59 @@ Terakhir dijalankan: 2026-10-21.
 |---|---|---|---|
 | 1 | Login Google, hanya `@student.pradita.ac.id` / `@pradita.ac.id` | `test_google_email_domain_validation_is_exact`, `test_google_callback_*` | PASSED |
 | 2 | Onboarding NIM + jurusan, ubah profil | `test_onboarding_rejects_unapproved_major_and_nonpositive_nim` | PASSED |
-| 3 | Lihat slot: hari kerja, 08:00–17:00 WIB, 1 jam, 2 ruangan | `test_only_future_weekday_booking_hours_are_allowed`, `test_availability_*`, `slot-grid.spec.ts`, `booking-controls.spec.ts` | PASSED |
-| 4 | Booking dan sinkron ke Google Calendar ruangan yang dipilih | `test_appointment_persists_and_syncs_calendar_event`, `test_selected_room_uses_its_configured_calendar` | PASSED |
-| 5 | Maksimal 3 booking aktif per mahasiswa | `test_availability_closes_every_slot_at_the_booking_limit` (+ trigger database) | PASSED |
-| 6 | Lihat dan batalkan booking sendiri | `test_cancellation_uses_the_restricted_state_transition_rpc`, `booking-card.spec.ts` | PASSED |
-| 7 | Sesi: refresh token, logout | `test_refresh_uses_and_rotates_supabase_auth_session`, `test_logout_clears_all_auth_cookies`, `auth-refresh-interceptor.spec.ts`, `auth-service.spec.ts` | PASSED |
-| 8 | Kalender gagal → booking dibatalkan, slot kembali bebas | `test_calendar_failure_removes_the_booking`, `test_stale_pending_booking_is_undone_never_promoted` | PASSED |
+| 3 | Slot: hari kerja, 08:00–17:00 WIB, 1 jam, 2 ruangan; jam yang sudah lewat tidak ditawarkan | `test_availability_*`, `test_the_booking_page_offers_staff_no_hour_that_has_ended`, `slot-grid.spec.ts` | PASSED |
+| 4 | Booking dan sinkron ke Google Calendar ruangan yang dipilih | `test_appointment_persists_and_syncs_calendar_event` | PASSED |
+| 5 | Maksimal 3 booking aktif per mahasiswa (staf tanpa batas, label disembunyikan) | `test_availability_closes_every_slot_at_the_booking_limit`, `test_staff_*` | PASSED |
+| 6 | Lihat dan batalkan booking sendiri; notifikasi bila staf membatalkan | `test_cancellation_*`, `my-bookings-page.spec.ts` | PASSED |
+| 7 | Sesi: refresh token, batas 7 hari, logout | `test_refresh_*`, `test_logout_*` (batas 7 hari: isu #1) | PASSED |
+| 8 | Kalender gagal → booking dibatalkan, slot kembali bebas | `test_calendar_failure_removes_the_booking` | PASSED |
 | 9 | Rekonsiliasi harian (cron) dilindungi secret | `test_reconciliation_requires_configured_bearer_secret` | PASSED |
+| 10 | Staf: tutup ruangan (tanpa tumpang tindih), ambil slot, daftar penutupan | `test_staff*.py`, `test_closure_overlap.py`, `staff-page.spec.ts` | PASSED |
+| 11 | Satu orang satu ruangan per jam | `test_self_overlap.py` | PASSED |
+| 12 | Waktu tampil dalam WIB di perangkat mana pun | `slot-grid.spec.ts`, `booking-card.spec.ts` (diuji dalam UTC) | PASSED |
 
 ## Input tidak valid, data kosong, loading, kegagalan
 
 | Kasus | Penanganan | Diperiksa |
 |---|---|---|
-| NIM kosong / jurusan belum dipilih | Pesan error di form | Unit test backend, tampilan |
+| NIM kosong / jurusan belum dipilih | Pesan error di form | Unit test backend |
 | Belum ada booking | Kartu "No upcoming bookings" | Tampilan (mock) |
-| Memuat data | Skeleton, "Loading availability…", progress bar antar halaman | Tampilan (mock) |
+| Memuat data / daftar penutupan | Skeleton, "Loading closures…" | Unit test, tampilan |
 | Server tidak terjangkau / error 5xx | Dialog "An Error Occurred" | Tampilan (mock) |
-| Slot sudah diambil / batas 3 booking | Pesan 409 di dialog hasil | Unit test backend |
-| Kalender ruangan tidak bisa ditulis service account | Pesan "room calendar is not available" (403) | Unit test backend |
+| Slot sudah diambil / batas 3 / jam sudah lewat | Pesan 409/422 di dialog hasil | Unit test backend |
+| Kalender ruangan tidak bisa ditulis service account | Pesan "room calendar is not available" (403) | Unit test; kejadian nyata, isu #5 |
 
 ## Keterbatasan yang diketahui
 
-- Aturan 5 menit (slot tidak bisa dipesan kurang dari 5 menit sebelum mulai) hanya dijaga di backend; database belum menolaknya. Judul event Calendar `Discussion Room {1/2}-{Nama} ({NIM})` berlaku untuk booking baru dan update; event yang dibuat ulang oleh rekonsiliasi memakai judul tanpa nama/NIM.
-- Tabel `users` belum punya constraint unik pada NIM, jadi NIM ganda belum ditolak database, dan mahasiswa masih bisa mengubah NIM-nya kapan saja (perlu migrasi, belum diterapkan; butuh persetujuan).
-- Hasil review keamanan yang butuh migrasi dan belum diterapkan: hak kolom `google_calendar_id`/`google_event_id` pada `appointments` tidak ada di migrasi (cocokkan dengan database langsung), kekuatan secret fungsi `anon` (minimal 32 karakter) belum dipaksa database, dan logout belum mencabut sesi jika cookie akses sudah kedaluwarsa.
-- Penghapusan event di Google Calendar terlihat di aplikasi dalam kira-kira 35 detik selama pemilik membuka halaman My bookings (halaman memeriksa ulang otomatis selama tab terlihat; ada jeda 30 detik per mahasiswa di server), atau saat halaman dibuka/dimuat ulang, atau saat cron harian jalan; slot yang dibebaskan tidak langsung terlihat oleh mahasiswa lain. Notifikasi push Google Calendar akan memperbaikinya dan belum dibuat.
-- Daftar bookings disimpan di cache sesi browser (valid 1 menit); cache dibuang setiap booking dibuat atau diubah.
-- Tombol Update (reschedule) sudah ada di antarmuka dan diuji dengan data tiruan, tetapi belum dijalankan ke Supabase/Calendar sungguhan.
-- Struktur backend baru (`backend/ARCHITECTURE.md`) hanya diverifikasi oleh unit test dan pengecekan rute; jalur rekonsiliasi (legacy, sync, replacement) belum punya unit test.
-- Skenario booking, cancel, dan batas 3 booking belum dijalankan ke Supabase dan Google Calendar sungguhan.
-- Video demo (`demo.mp4`) belum direkam.
+- Aturan 5 menit (slot tidak bisa dipesan kurang dari 5 menit sebelum mulai) dijaga di backend dan trigger booking-window;
+  staf dikecualikan dan hanya boleh memesan jam yang belum berakhir lewat halaman Book a room.
+- Judul event Calendar `Discussion Room {1/2}-{Nama} ({NIM})` berlaku untuk booking baru dan update; event hasil rekonsiliasi
+  memakai judul tanpa nama/NIM.
+- NIM unik dipaksa database; NIM tidak diverifikasi terhadap email dan mahasiswa dapat mengubah NIM-nya.
+- Penghapusan event di Google Calendar terlihat dalam kira-kira 35 detik selama halaman My bookings terbuka, atau saat dimuat
+  ulang, atau saat cron harian jalan. Notifikasi push Google Calendar belum dibuat.
+- Daftar bookings disimpan di cache sesi browser (1 menit); dibuang setiap booking dibuat atau diubah.
+- Preview `v1.0_dev` di Vercel dilindungi login Vercel, dan login Google selalu kembali ke alamat produksi, jadi penguji tidak
+  bisa masuk lewat preview.
+- Jalur rekonsiliasi (legacy, sync, replacement) belum punya unit test lengkap.
+- Pipeline memakai action GitHub (`checkout@v4`, `setup-node@v4`, `setup-python@v5`) yang akan dipaksa ke Node 24; belum diperbarui.
 
-## Risiko keamanan yang diketahui (hasil audit, belum diperbaiki)
+## Risiko keamanan yang diketahui
 
-Hasil audit manual (review kode, fuzzing 4.500+ request, pengujian dari luar terhadap situs produksi). Tidak ada pemindai exploit otomatis (Strix) yang dijalankan.
+Rinci di `docs/security-test-results.md`. Isu terbuka di GitHub: #1, #2, #4, #15, #20.
 
-- **Satu kredensial service account menulis ke kedua kalender ruangan.** Mahasiswa tidak lagi memegang akses Calendar, tetapi jika kunci `GOOGLE_SERVICE_ACCOUNT_JSON` bocor, penyerang bisa mengubah event di kedua kalender itu (hanya itu). Putar kunci jika dicurigai bocor.
-- **NIM tidak diverifikasi terhadap email.** Mahasiswa bisa mengisi/mengubah NIM-nya sendiri, termasuk NIM orang lain yang belum terdaftar (NIM unik sudah dipaksa database).
-- **Rate limit hanya untuk `/api/v1/auth/` dan `/api/v1/google-auth/`** (paket Hobby hanya mengizinkan satu aturan). Endpoint booking tidak dibatasi; pemeriksaan Google (`verify=true`) dibatasi per instance saja, jadi pengguna jahat bisa memperbanyak panggilan ke kuota Google.
-- **Insert langsung ke Supabase** dengan kunci publik bisa menahan satu slot ekstra (maksimal 4 baris aktif) sampai cron harian membersihkannya.
-- Jika pembatalan sebuah reschedule gagal tepat setelah event lama dihapus, mahasiswa bisa kehilangan kedua booking (sangat jarang).
-- Pembaruan otomatis My bookings (setiap ~35 detik) membuat satu permintaan per tab terbuka; belum ada koordinasi antar tab.
-- **Login lain di Supabase:** metode login Email di Supabase aktif dan pendaftaran terbuka. Matikan (Authentication > Sign In / Providers > Email) agar satu-satunya jalan masuk adalah Google (yang memeriksa domain, `hd` dan izin Calendar).
-- **Email kampus yang dipakai ulang** bisa mewarisi akun lama jika Supabase otomatis menautkan identitas; belum ada pengikatan ke `sub` Google (perlu kolom baru + migrasi).
-- **Pengguna yang dikeluarkan dari Workspace** tetap punya sesi sampai 30 hari (sesi diperpanjang setiap refresh); batasi masa sesi di Supabase jika paketnya mendukung.
-- **Kalender ruangan harus dibagikan** ke semua mahasiswa dengan izin "Make changes to events"; jika tidak, booking gagal dengan pesan yang meminta pemilik membagikan kalendernya.
+- **Batas sesi 7 hari belum terbukti** dengan token asli (isu #1): jika Supabase menambah entri `amr` tiap refresh, batas tidak berlaku.
+- **Policy dan hak kolom produksi berbeda dari SQL repo** (isu #20): produksi masih mengizinkan mahasiswa mengubah `status` booking
+  sendiri; SQL repo kekurangan hak INSERT untuk `google_calendar_id`/`google_event_id`. Migrasi perbaikan sudah ditulis.
+- **Token Google lama masih tersimpan** (isu #2); migrasi penghapusan sudah ditulis.
+- **Satu kredensial service account menulis ke kedua kalender.** Jika `GOOGLE_SERVICE_ACCOUNT_JSON` bocor, penyerang bisa mengubah
+  event di kedua kalender itu (hanya itu). Putar kunci jika dicurigai bocor.
+- **Rate limit:** catatan lama menyebut hanya `/api/v1/auth/` dan `/api/v1/google-auth/`; periksa aturan sebenarnya di dashboard Vercel.
+- **Login Email di Supabase** mungkin masih aktif; matikan (Authentication > Sign In / Providers > Email) agar hanya Google yang masuk.
+- **Email kampus yang dipakai ulang** bisa mewarisi akun lama; belum ada pengikatan ke `sub` Google.
+- **Insert langsung ke Supabase** dengan kunci publik bisa menahan satu slot ekstra sampai cron harian membersihkannya.
+- **Kalender ruangan harus dibagikan** ke service account dengan izin "Make changes to events", jika tidak booking gagal (403).
+- Dependensi alat build punya 10 temuan `npm audit` (3 tinggi); `pip-audit` belum dijalankan.
+- CSP mengizinkan inline style (isu #4); kemungkinan diperlukan Angular Material.
 
 Link video demo: https://drive.google.com/drive/folders/1w3qJziggvK4wHWlg2-z_DbvWK-4eC_5x?usp=drive_link

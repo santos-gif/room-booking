@@ -61,6 +61,11 @@ WARNING app.api.v1.appointment.verify: Room calendar unreachable; keeping appoin
 | Migrasi gagal "already exists" pada database baru | `main.sql` dan migrasi pertama membuat objek yang sama | Migrasi dibuat idempoten | #19 |
 | Migrasi penutupan berhenti "Overlapping closures exist" | Dua penutupan satu ruangan beririsan | Reopen salah satu, jalankan lagi | #15 |
 | Run CI gagal sebelum test (Node/npm) | Versi runner beda dari lokal | Node 24.15.0 dan npm 12.0.1 dipaku | - |
+| Booking staf tersimpan tetapi tidak muncul di My bookings; label tetap "3 of 3" | Staf bisa memesan jam yang sudah lewat | Jam lewat tidak ditawarkan; label disembunyikan untuk staf | #22 |
+| Deploy CI gagal: `--token ... missing a value` | Secret `VERCEL_TOKEN` kosong | Isi ulang di GitHub > Settings > Secrets | - |
+| Deploy CI gagal: `contents are invalid` | Secret berisi teks lain, bukan token | Tempel token saja lewat halaman web GitHub | - |
+| Push ke `main` tidak mengubah situs produksi | Auto-deploy Vercel mati; hanya `v1.1` men-deploy produksi | Gabungkan ke `v1.1` lalu push | - |
+| Preview `v1.0_dev` mengalihkan ke login Vercel (302) | Deployment Protection | Matikan untuk preview atau bagikan tautan | - |
 
 ## Jika pipeline merah
 

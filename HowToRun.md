@@ -59,7 +59,7 @@ Login pertama meminta NIM dan jurusan (onboarding), setelah itu masuk ke "My boo
 ## 5. Menjalankan unit test
 
 ```bash
-# backend (134 test)
+# backend (136 test)
 cd backend
 .venv\Scripts\python.exe -m pytest -q
 

@@ -47,6 +47,9 @@ app/
                      events.py (delete the Google events of staff-cancelled bookings, mark them synced)
                      Roles: `users.role` (student|staff) is set only by an administrator with SQL; jurusan carries no authority.
                      Staff are exempt from the 3-booking limit and the 5-minute/90-day window (database and backend).
+                     The booking page still never offers or accepts an hour that has ended (it would never show in My
+                     bookings); past dates are recorded on the Staff page (override). For staff, availability reports
+                     `bookings_remaining: null`, so the page shows no counter.
 ```
 
 ## The one-way import rule
