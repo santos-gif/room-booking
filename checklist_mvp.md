@@ -1,17 +1,17 @@
 # Checklist MVP — Discussion Room Booking
 
-Terakhir dijalankan: 2026-12-02 (cabang `v1.1`, commit `ff45d4f`, juga di `main` dan `v1.0_dev`).
+Terakhir dijalankan: 2026-12-02 (produksi `v1.1` di commit `261fac3`; `main` dan `v1.0_dev` memuat commit itu, `main` kini cabang pengembangan).
 
 ## Ringkasan pengujian
 
 | Pemeriksaan | Hasil |
 |---|---|
 | Unit test backend (`pytest`, 28 file) | PASSED 136/136 |
-| Unit test frontend (`ng test`, 36 file, zona waktu UTC) | PASSED 139/139 |
+| Unit test frontend (`ng test`, 36 file, zona waktu UTC) | PASSED 142/142 |
 | Lint backend (`ruff check --select F,E9`) dan aturan ukuran file (150 baris/kolom) | Bersih |
 | Build produksi (`ng build`) | OK |
 | Pipeline GitHub Actions (test, build, deploy) | Hijau pada `main`, `v1.0_dev`, `v1.1` |
-| Deploy produksi (`v1.1`, commit `ff45d4f`) | READY di Vercel |
+| Deploy produksi (`v1.1`, commit `261fac3`) | READY di Vercel |
 | Uji asap situs produksi (tanpa login) | Beranda 200, API terlindungi 401, POST callback tanpa CSRF 403 |
 | SQL repo diputar ulang pada Postgres kosong (Docker) | `main.sql` + 16 migrasi pertama lulus; 2 migrasi terbaru belum diuji |
 | Booking nyata ke Supabase dan Google Calendar | Dilakukan pemilik di produksi (booking staff terkonfirmasi, event ada) |
@@ -23,9 +23,12 @@ Bukti pipeline: `docs/screenshots/` (run merah, run hijau, produksi). Hasil keam
 | File | Status di produksi |
 |---|---|
 | `main.sql` dan `migrations/202610050001` sampai `202610300001` | Diterapkan |
-| `202611050001_closure_no_overlap.sql` (isu #15) | BELUM; tidak ada penutupan yang tumpang tindih lagi, siap dijalankan |
-| `202611260001_align_appointment_grants.sql` (isu #20) | BELUM; tunggu uji replay Docker |
-| `202611260002_drop_legacy_google_tokens.sql` (isu #2) | BELUM; tunggu uji replay Docker; rencana disetujui |
+| `202611050001_closure_no_overlap.sql` (isu #15) | Diterapkan 2026-12-02; constraint `room_closures_no_overlap` ada |
+| `202611260001_align_appointment_grants.sql` (isu #20) | Diterapkan 2026-12-02; policy `appointments_update_own` dan hak UPDATE `status` hilang |
+| `202611260002_drop_legacy_google_tokens.sql` (isu #2) | Diterapkan 2026-12-02; tabel dan fungsi token hilang |
+
+Ketiganya lolos replay di Postgres kosong (Docker) dan diverifikasi di produksi (baca saja), lalu satu booking dan pembatalan
+dicoba di situs hidup.
 
 ## Fitur inti
 
@@ -37,7 +40,7 @@ Bukti pipeline: `docs/screenshots/` (run merah, run hijau, produksi). Hasil keam
 | 4 | Booking dan sinkron ke Google Calendar ruangan yang dipilih | `test_appointment_persists_and_syncs_calendar_event` | PASSED |
 | 5 | Maksimal 3 booking aktif per mahasiswa (staf tanpa batas, label disembunyikan) | `test_availability_closes_every_slot_at_the_booking_limit`, `test_staff_*` | PASSED |
 | 6 | Lihat dan batalkan booking sendiri; notifikasi bila staf membatalkan | `test_cancellation_*`, `my-bookings-page.spec.ts` | PASSED |
-| 7 | Sesi: refresh token, batas 7 hari, logout | `test_refresh_*`, `test_logout_*` (batas 7 hari: isu #1) | PASSED |
+| 7 | Sesi: refresh token, batas 7 hari, logout | `test_refresh_*`, `test_logout_*` (batas 7 hari: diuji di produksi, isu #1 ditutup) | PASSED |
 | 8 | Kalender gagal → booking dibatalkan, slot kembali bebas | `test_calendar_failure_removes_the_booking` | PASSED |
 | 9 | Rekonsiliasi harian (cron) dilindungi secret | `test_reconciliation_requires_configured_bearer_secret` | PASSED |
 | 10 | Staf: tutup ruangan (tanpa tumpang tindih), ambil slot, daftar penutupan | `test_staff*.py`, `test_closure_overlap.py`, `staff-page.spec.ts` | PASSED |
@@ -65,19 +68,22 @@ Bukti pipeline: `docs/screenshots/` (run merah, run hijau, produksi). Hasil keam
 - Penghapusan event di Google Calendar terlihat dalam kira-kira 35 detik selama halaman My bookings terbuka, atau saat dimuat
   ulang, atau saat cron harian jalan. Notifikasi push Google Calendar belum dibuat.
 - Daftar bookings disimpan di cache sesi browser (1 menit); dibuang setiap booking dibuat atau diubah.
-- Preview `v1.0_dev` di Vercel dilindungi login Vercel, dan login Google selalu kembali ke alamat produksi, jadi penguji tidak
+- Preview (`main` dan `vX.Y_dev`) di Vercel dilindungi login Vercel, dan login Google selalu kembali ke alamat produksi, jadi penguji tidak
   bisa masuk lewat preview.
 - Jalur rekonsiliasi (legacy, sync, replacement) belum punya unit test lengkap.
 - Pipeline memakai action GitHub (`checkout@v4`, `setup-node@v4`, `setup-python@v5`) yang akan dipaksa ke Node 24; belum diperbarui.
 
 ## Risiko keamanan yang diketahui
 
-Rinci di `docs/security-test-results.md`. Isu terbuka di GitHub: #1, #2, #4, #15, #20.
+Rinci di `docs/security-test-results.md`. Semua 22 isu GitHub sudah ditutup (2026-12-02).
 
-- **Batas sesi 7 hari belum terbukti** dengan token asli (isu #1): jika Supabase menambah entri `amr` tiap refresh, batas tidak berlaku.
-- **Policy dan hak kolom produksi berbeda dari SQL repo** (isu #20): produksi masih mengizinkan mahasiswa mengubah `status` booking
-  sendiri; SQL repo kekurangan hak INSERT untuk `google_calendar_id`/`google_event_id`. Migrasi perbaikan sudah ditulis.
-- **Token Google lama masih tersimpan** (isu #2); migrasi penghapusan sudah ditulis.
+- **Batas sesi 7 hari terbukti** dengan token asli (isu #1, ditutup): entri `amr` tidak bertambah saat refresh, hanya `iat`.
+- **Policy dan hak kolom produksi disamakan dengan SQL repo** (isu #20, diterapkan): mahasiswa tidak lagi bisa mengubah `status`
+  booking sendiri, dan hak INSERT untuk `google_calendar_id`/`google_event_id` tetap ada.
+- **Token Google lama sudah dihapus dari database** (isu #2) dan `GOOGLE_TOKEN_ENCRYPTION_KEY` sudah dihapus dari Vercel
+  (production dan preview, 2026-12-02). Risiko sisa yang diterima: izin Calendar lama masih tercatat di Akun Google
+  mahasiswa itu (hanya dia yang bisa mencabutnya), tetapi tokennya tidak ada lagi di sistem dan kuncinya sudah dihapus.
+- **Muat ulang halaman setelah cookie akses habis (1 jam)** dulu mengeluarkan mahasiswa; kini sesi diperbarui satu kali dulu.
 - **Satu kredensial service account menulis ke kedua kalender.** Jika `GOOGLE_SERVICE_ACCOUNT_JSON` bocor, penyerang bisa mengubah
   event di kedua kalender itu (hanya itu). Putar kunci jika dicurigai bocor.
 - **Rate limit:** catatan lama menyebut hanya `/api/v1/auth/` dan `/api/v1/google-auth/`; periksa aturan sebenarnya di dashboard Vercel.
@@ -86,6 +92,6 @@ Rinci di `docs/security-test-results.md`. Isu terbuka di GitHub: #1, #2, #4, #15
 - **Insert langsung ke Supabase** dengan kunci publik bisa menahan satu slot ekstra sampai cron harian membersihkannya.
 - **Kalender ruangan harus dibagikan** ke service account dengan izin "Make changes to events", jika tidak booking gagal (403).
 - Dependensi alat build punya 10 temuan `npm audit` (3 tinggi); `pip-audit` belum dijalankan.
-- CSP mengizinkan inline style (isu #4); kemungkinan diperlukan Angular Material.
+- CSP mengizinkan inline style (isu #4, ditutup sebagai risiko diterima): Angular Material menulis atribut `style` saat runtime.
 
 Link video demo: https://drive.google.com/drive/folders/1w3qJziggvK4wHWlg2-z_DbvWK-4eC_5x?usp=drive_link

@@ -1,11 +1,12 @@
 name: CI
 
 # Test, build, then deploy. A failing test or build stops the run before the deploy job, so a red run never goes live.
-# v1.0_dev deploys a preview; v1.1 (the release) deploys production; main and v1.0 are only tested.
-# Vercel's own Git deploys are switched off for all four branches in vercel.json, so only this workflow deploys.
+# main (development) and every vX.Y_dev (development of a new version) deploy a preview. The one branch named in
+# PRODUCTION_BRANCH below deploys production. Any other vX.Y release branch is only tested, so a hotfix on an old
+# release can never overwrite the live site. Vercel's own Git deploys are off in vercel.json, so only this workflow deploys.
 on:
   push:
-    branches: [main, v1.0, v1.0_dev, v1.1]
+    branches: [main, 'v[0-9]*']
   pull_request:
 
 permissions:
@@ -52,7 +53,7 @@ jobs:
   deploy:
     name: Deploy to Vercel
     needs: [backend, frontend]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/v1.0_dev' || github.ref == 'refs/heads/v1.1')
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-${{ github.ref }}
@@ -60,19 +61,34 @@ jobs:
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # The one live release. Change this single line when the next version (say v1.2) is released.
+      PRODUCTION_BRANCH: v1.1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Decide what this branch deploys
+        id: plan
+        run: |
+          case "$GITHUB_REF_NAME" in
+            "$PRODUCTION_BRANCH") echo "deploy=yes" >> "$GITHUB_OUTPUT"; echo "target=--prod" >> "$GITHUB_OUTPUT" ;;
+            main|*_dev) echo "deploy=yes" >> "$GITHUB_OUTPUT"; echo "target=" >> "$GITHUB_OUTPUT" ;;
+            *) echo "deploy=no" >> "$GITHUB_OUTPUT"; echo "$GITHUB_REF_NAME is only tested, nothing deployed" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+      - if: steps.plan.outputs.deploy == 'yes'
+        uses: actions/checkout@v4
+      - if: steps.plan.outputs.deploy == 'yes'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --global vercel
+      - if: steps.plan.outputs.deploy == 'yes'
+        run: npm install --global vercel
       - name: Deploy
         id: deploy
+        if: steps.plan.outputs.deploy == 'yes'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          TARGET: ${{ github.ref == 'refs/heads/v1.1' && '--prod' || '' }}
+          TARGET: ${{ steps.plan.outputs.target }}
         run: |
           url=$(vercel deploy $TARGET --yes --token "$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Show the live address
+        if: steps.plan.outputs.deploy == 'yes'
         run: echo "Deployed ${{ github.ref_name }} to ${{ steps.deploy.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"

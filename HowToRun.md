@@ -63,7 +63,7 @@ Login pertama meminta NIM dan jurusan (onboarding), setelah itu masuk ke "My boo
 cd backend
 .venv\Scripts\python.exe -m pytest -q
 
-# frontend (139 test, 36 file)
+# frontend (142 test, 36 file)
 cd frontend
 npx ng test --no-watch
 ```

@@ -64,11 +64,11 @@ WARNING app.api.v1.appointment.verify: Room calendar unreachable; keeping appoin
 | Booking staf tersimpan tetapi tidak muncul di My bookings; label tetap "3 of 3" | Staf bisa memesan jam yang sudah lewat | Jam lewat tidak ditawarkan; label disembunyikan untuk staf | #22 |
 | Deploy CI gagal: `--token ... missing a value` | Secret `VERCEL_TOKEN` kosong | Isi ulang di GitHub > Settings > Secrets | - |
 | Deploy CI gagal: `contents are invalid` | Secret berisi teks lain, bukan token | Tempel token saja lewat halaman web GitHub | - |
-| Push ke `main` tidak mengubah situs produksi | Auto-deploy Vercel mati; hanya `v1.1` men-deploy produksi | Gabungkan ke `v1.1` lalu push | - |
-| Preview `v1.0_dev` mengalihkan ke login Vercel (302) | Deployment Protection | Matikan untuk preview atau bagikan tautan | - |
+| Push ke `main` tidak mengubah situs produksi | `main` hanya membuat preview; hanya cabang di `PRODUCTION_BRANCH` (`ci.yml`) men-deploy produksi | Gabungkan ke `v1.1` lalu push | - |
+| Preview (`main`, `vX.Y_dev`) mengalihkan ke login Vercel (302) | Deployment Protection | Matikan untuk preview atau bagikan tautan | - |
 
 ## Jika pipeline merah
 
 1. Buka run, lihat job yang merah dan bagian Annotations. Job `Deploy to Vercel` dilewati, situs tidak berubah.
 2. Jalankan lokal: `cd backend && python -m pytest -q` atau `cd frontend && npx ng test --no-watch`.
-3. Perbaiki, commit, push. Run hijau akan men-deploy (`v1.0_dev` preview, `v1.1` produksi).
+3. Perbaiki, commit, push. Run hijau akan men-deploy (`main` dan `vX.Y_dev` preview, `PRODUCTION_BRANCH` produksi).

@@ -1,6 +1,6 @@
 # Hasil uji keamanan dan catatan perubahan
 
-Diperbarui 2026-12-02 (cabang `v1.1`, commit `ff45d4f`, sama dengan `main` dan `v1.0_dev`). Bagian A dijalankan ulang pada
+Diperbarui 2026-12-02 (produksi `v1.1` di commit `261fac3`; `main` dan `v1.0_dev` memuat commit itu). Bagian A dijalankan ulang pada
 2026-12-02, bagian C pada 2026-11-26, bagian B dan D pada 2026-11-19 (B dicek ulang sebagian pada 2026-12-02). Bagian E
 diambil dari audit lama dan TIDAK dijalankan ulang.
 
@@ -10,7 +10,7 @@ diambil dari audit lama dan TIDAK dijalankan ulang.
 |---|---|
 | Backend lengkap (`pytest -q`) | 136 lulus |
 | Backend terkait keamanan (16 file, perintah di bawah) | 85 lulus |
-| Frontend lengkap (`ng test --no-watch`, zona waktu UTC) | 139 lulus, 36 file |
+| Frontend lengkap (`ng test --no-watch`, zona waktu UTC) | 142 lulus, 36 file |
 | Lint backend (`ruff check --select F,E9`) | bersih |
 | Build produksi (`ng build`) | berhasil |
 
@@ -58,11 +58,16 @@ Tinjauan sumber oleh satu agen, tanpa verifikator independen, tanpa menjalankan 
 
 | # | Temuan | Tingkat | Status |
 |---|---|---|---|
-| 1 | Batas sesi 7 hari mungkin tidak pernah berlaku (cara membaca klaim `amr`) | perlu validasi | issue #1 |
-| 2 | Token Google lama masih tersimpan di database | rendah | issue #2, proposal disetujui |
+| 1 | Batas sesi 7 hari mungkin tidak pernah berlaku (cara membaca klaim `amr`) | perlu validasi | bukan bug: `amr` tidak bertambah saat refresh (diuji di produksi), #1 ditutup |
+| 2 | Token Google lama masih tersimpan di database | rendah | migrasi diterapkan 2026-12-02, #2 ditutup |
 | 3 | Pemeriksaan CSRF dilewati untuk semua metode di path callback OAuth | informasi | diperbaiki, dirilis di v1.1, #3 ditutup |
-| 4 | CSP mengizinkan inline style | informasi | issue #4 |
-| 5 | Produksi lebih longgar dari SQL repo (mahasiswa dapat mengubah `status` bookingnya; repo kurang hak INSERT) | sedang | #20, migrasi ditulis |
+| 4 | CSP mengizinkan inline style (`style-src 'unsafe-inline'`) | informasi | risiko diterima, #4 ditutup (catatan di bawah tabel) |
+| 5 | Produksi lebih longgar dari SQL repo (mahasiswa dapat mengubah `status` bookingnya; repo kurang hak INSERT) | sedang | migrasi diterapkan 2026-12-02, #20 ditutup |
+
+Catatan #4: `style-src 'unsafe-inline'` tetap dipakai karena Angular Material dan CDK menulis atribut `style` saat runtime
+(overlay, dialog, datepicker). Nonce butuh nilai baru di tiap respons HTML, padahal ini SPA statis di Vercel; hash tidak
+mencakup atribut `style` tanpa `'unsafe-hashes'`. Risikonya terbatas: inline style tidak bisa menjalankan skrip, dan
+`script-src 'self'` tetap ketat (tanpa inline script atau `unsafe-eval`). Aplikasi juga tidak menampilkan HTML dari pengguna.
 
 ## E. Audit manual sebelumnya (dari `checklist_mvp.md`, tidak dijalankan ulang)
 
@@ -77,10 +82,11 @@ Review kode, fuzzing 4.500+ request, dan pengujian dari luar terhadap situs prod
 | Peran `staff` hanya lewat SQL admin | Mahasiswa tidak bisa menaikkan peran | diterapkan |
 | Penutupan, override, notifikasi (RLS), log audit staf | Tindakan staf tercatat | diterapkan |
 | Satu orang satu ruangan per jam | Menutup booking dua ruangan di jam sama | diterapkan |
-| Batas sesi 7 hari | Lihat temuan 1 | di kode, belum terbukti |
-| CSRF bypass hanya untuk GET | Rute POST baru tidak bisa melewati CSRF | di `v1.0_dev` |
-| Penutupan tidak boleh tumpang tindih | Ditolak form dan backend; constraint database | constraint belum diterapkan (#15) |
-| Deploy hanya setelah test lulus; auto-deploy Vercel mati | Kode gagal test tidak tayang | di `v1.0_dev` |
+| Batas sesi 7 hari | Lihat temuan 1 | terbukti di produksi |
+| CSRF bypass hanya untuk GET | Rute POST baru tidak bisa melewati CSRF | dirilis di `v1.1` |
+| Penutupan tidak boleh tumpang tindih | Ditolak form dan backend; constraint database | diterapkan 2026-12-02 (#15) |
+| Deploy hanya setelah test lulus; auto-deploy Vercel mati | Kode gagal test tidak tayang | dirilis di `v1.1` |
+| `AuthService.me()` memperbarui sesi satu kali sebelum menolak | Muat ulang setelah cookie akses habis tidak mengeluarkan mahasiswa | dirilis di `v1.1`, diuji di produksi |
 
 ## G. Belum diuji
 
